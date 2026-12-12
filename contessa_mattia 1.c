@@ -1,6 +1,7 @@
 /*
  * I commenti presenti in questo documento sono sviluppati dall'IA.
  * @author Mattia Contessa
+ * @organization IIS "Marco Polo" - Colico (LC)
  *
  * SCOPO DEL PROGRAMMA
  * Il programma gestisce una lista collegata di dipendenti. Ogni dipendente
