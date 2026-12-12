@@ -1,89 +1,148 @@
-#include "stdio.h"
-#include "stdlib.h"
-#include "string.h"
+/*
+ * I commenti presenti in questo documento sono sviluppati dall'IA.
+ * @author Mattia Contessa
+ * @organization IIS "Marco Polo" - Colico (LC)
+ *
+ * SCOPO DEL PROGRAMMA
+ * Il programma legge tre parole e i relativi numeri di pagina, inserendoli
+ * in una lista collegata ordinata alfabeticamente. In seguito rimuove dalla
+ * lista la parola specificata dall'utente e stampa l'elenco aggiornato.
+ *
+ * Ogni nodo contiene una parola, il numero di pagina e l'indirizzo del nodo
+ * successivo. I nodi vengono creati dinamicamente con malloc e liberati con
+ * free dopo la rimozione e al termine del programma.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
 #define LMAX 50
-typedef struct  //definizione tipo struct Arg
+
+typedef struct Arg
 {
     char parola[LMAX];
     int pagina;
-    struct Arg *succ; //arg --> argomento (voce) dell'indice
-}Arg;
+    struct Arg *succ;
+} Arg;
 
-Arg *inizio, *nuovo,*el, *prec,*prox;
-int cont=0; //variabile che conta le struct, comoda poi nella stampa per usare un for
+Arg *inizio = NULL;
+Arg *nuovo = NULL;
+Arg *el = NULL;
+Arg *prec = NULL;
+Arg *prox = NULL;
+int cont = 0;
 
 void Input()
 {
-    nuovo=(Arg *)malloc(sizeof(Arg));
+    nuovo = (Arg *)malloc(sizeof(Arg));
+
+    if (nuovo == NULL)
+    {
+        printf("\nErrore nell'allocazione della memoria.");
+        return;
+    }
+
     printf("\nParola:  ");
-    fflush(stdin);
-    gets(nuovo->parola);
-    printf("\nPagina:  ");
-    scanf("%d",&nuovo->pagina);
-    while (nuovo->pagina<1)
+    fgets(nuovo->parola, LMAX, stdin);
+    nuovo->parola[strcspn(nuovo->parola, "\n")] = '\0';
+
+    printf("Pagina:  ");
+    while (scanf("%d", &nuovo->pagina) != 1 || nuovo->pagina < 1)
     {
+        while (getchar() != '\n');
         printf("\nERRORE! Il numero di pagina deve essere maggiore di 0.\nReinserire:  ");
-        scanf("%d",&nuovo->pagina);
     }
-    if(cont==0)
+    while (getchar() != '\n');
+
+    prec = NULL;
+    prox = inizio;
+
+    while (prox != NULL && strcmp(prox->parola, nuovo->parola) < 0)
     {
-        inizio=nuovo;
-        nuovo->succ=NULL;
+        prec = prox;
+        prox = prox->succ;
     }
-    else if(cont==1)
+
+    nuovo->succ = prox;
+
+    if (prec == NULL)
     {
-        if (strcmp(inizio->parola,nuovo->parola)<=0)
-        {
-            inizio->succ=nuovo;
-            nuovo->succ=NULL;
-            prec=inizio;
-            prox=nuovo;
-        }
-        else
-        {
-            prox=nuovo;
-            nuovo->succ=inizio;
-            inizio=nuovo;
-        }
+        inizio = nuovo;
     }
     else
     {
-        for (int i=0;i<cont&&prox->succ!=NULL;i++)
-        {
-            if (strcmp(prec->parola,nuovo->parola)<=0&&strcmp(prox->parola,nuovo->parola)>0)
-            {
-                nuovo->succ=prox;
-                prec->succ=nuovo;
-            }
-            else
-            {
-                prec=prox;
-                prox=prox->succ;
-            }
-        }
-
+        prec->succ = nuovo;
     }
+
     cont++;
 }
 
 void Output()
 {
-    Arg *indice=inizio;
-    for(int i = 0;i<cont && indice->succ!=NULL;i++)
+    Arg *indice = inizio;
+
+    printf("\nELENCO ORDINATO\n");
+    while (indice != NULL)
     {
-        printf("\n%s      %d",indice->parola,indice->pagina);
-        indice=indice->succ;
+        printf("%s      %d\n", indice->parola, indice->pagina);
+        indice = indice->succ;
     }
 }
 
 void Rimozione()
 {
+    char parolaDaTrovare[LMAX];
 
+    printf("\nParola da rimuovere:  ");
+    fgets(parolaDaTrovare, LMAX, stdin);
+    parolaDaTrovare[strcspn(parolaDaTrovare, "\n")] = '\0';
+
+    prec = NULL;
+    el = inizio;
+
+    while (el != NULL && strcmp(el->parola, parolaDaTrovare) != 0)
+    {
+        prec = el;
+        el = el->succ;
+    }
+
+    if (el == NULL)
+    {
+        printf("\nParola non trovata.\n");
+        return;
+    }
+
+    if (prec == NULL)
+    {
+        inizio = el->succ;
+    }
+    else
+    {
+        prec->succ = el->succ;
+    }
+
+    free(el);
+    cont--;
+    printf("\nParola rimossa.\n");
 }
 
-void main()
+int main()
 {
-    for(int i=0;i<3;i++)
+    for (int i = 0; i < 3; i++)
+    {
         Input();
+    }
+
     Output();
+    Rimozione();
+    Output();
+
+    while (inizio != NULL)
+    {
+        el = inizio;
+        inizio = inizio->succ;
+        free(el);
+    }
+
+    return 0;
 }
