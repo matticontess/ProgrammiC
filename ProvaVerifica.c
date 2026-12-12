@@ -1,48 +1,291 @@
+/*
+ * I commenti presenti in questo documento sono sviluppati dall'IA.
+ * @author Mattia Contessa
+ * @organization IIS "Marco Polo" - Colico (LC)
+ *
+ * SCOPO DEL PROGRAMMA
+ * Il programma gestisce una lista concatenata di libri. Ogni nodo contiene
+ * il codice identificativo, il titolo, l'anno di pubblicazione e un puntatore
+ * al libro successivo. Dal menu è possibile aggiungere libri in fondo alla
+ * lista, visualizzarli tutti o cercarli per anno o codice, ed eliminare un
+ * libro specifico.
+ *
+ * I nodi della lista non occupano necessariamente celle consecutive in
+ * memoria: ciascuno contiene l'indirizzo del nodo successivo. malloc alloca
+ * dinamicamente i nodi, mentre free libera la memoria quando un libro viene
+ * eliminato o quando il programma termina.
+ */
+
 #include "stdlib.h"
 #include "stdio.h"
 #include "string.h"
-/*
-Realizzare un programma in linguaggio C che gestisca una lista concatenata di libri in una biblioteca,
-utilizzando una lista in cui ogni nodo rappresenti un libro e scrivendo funzioni separate per ciascuna
-operazione richiesta, da richiamare attraverso un menu.
 
-Ogni libro � caratterizzato da un codice identificativo,
-un titolo (massimo 100 caratteri), un anno di pubblicazione.
-Il programma deve permettere all�utente di:
-1 - Aggiungere un nuovo libro alla fine della lista ->input
-2 - Visualizzare l�intera lista dei libri presenti ->stampa
-3 - Visualizzare i libri presenti dato un anno scelto dall'utente -> stampadaanno
-4 - Cercare un libro per codice e visualizzarne le informazioni -> ricerca
-5 - Cancellare un libro dato il codice liberando la memoria precedentemente occupata ->eliminazione
-6 - Liberare la memoria e uscire dal programma. ->uscita (non subroutine)
-*/
-
+/* Dimensione massima del titolo: 100 caratteri più il terminatore '\0'. */
 #define MAX_TITOLO 101
 
-typedef struct
+/* Struttura che rappresenta un singolo libro della lista. */
+typedef struct RecLibro
 {
-    int codiceID;
-    char titolo[MAX_TITOLO];
-    int annoPubb;
-    struct RecLibro *succ;
-}RecLibro;
+    int codiceID;                 /* Codice identificativo del libro. */
+    char titolo[MAX_TITOLO];      /* Titolo del libro. */
+    int annoPubb;                 /* Anno di pubblicazione. */
+    struct RecLibro *succ;        /* Puntatore al libro successivo. */
+} RecLibro;
 
-RecLibro *start,*nuovo,*el,*indice;
+/* Puntatore al primo libro della lista; NULL indica una lista vuota. */
+RecLibro *start = NULL;
 
-void InputLibro(int *);
-
-void Stampa();
-
-void StampaDaAnno(int );
-
-void Ricerca(int );
-
-void Eliminazione(int );
-
-void main()
+/*
+ * leggiIntero
+ * Serve a leggere un numero intero da tastiera.
+ * Il ciclo svuota il buffer di input eliminando eventuali caratteri extra.
+ */
+void leggiIntero(const char *messaggio, int *valore)
 {
-    int cont=0,contID=0;
-    while(1)
+    printf("%s", messaggio);
+    scanf("%d", valore);
+
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF)
+        ;
+}
+
+/*
+ * leggiTitolo
+ * Legge il titolo usando fgets, in modo da poter inserire anche spazi.
+ * Elimina il carattere 'a capo' finale, se presente.
+ */
+void leggiTitolo(char *titolo)
+{
+    printf("\nTitolo:  ");
+    if (fgets(titolo, MAX_TITOLO, stdin) != NULL)
+    {
+        size_t lunghezza = strlen(titolo);
+        if (lunghezza > 0 && titolo[lunghezza - 1] == '\n')
+            titolo[lunghezza - 1] = '\0';
+        else
+        {
+            /* Se il titolo supera la dimensione prevista, svuota il buffer. */
+            int c;
+            while ((c = getchar()) != '\n' && c != EOF)
+                ;
+        }
+    }
+}
+
+/*
+ * AggiungiLibro
+ * Crea un nuovo nodo, lo inizializza e lo aggiunge alla fine della lista.
+ */
+void AggiungiLibro(int *numeroLibri, int *prossimoCodice)
+{
+    /* Allocazione dinamica della memoria necessaria per il nuovo libro. */
+    RecLibro *nuovo = (RecLibro *)malloc(sizeof(RecLibro));
+    if (nuovo == NULL)
+    {
+        printf("Errore: memoria insufficiente.\n");
+        return;
+    }
+
+    /* Il codice viene assegnato automaticamente e non viene più riutilizzato. */
+    nuovo->codiceID = (*prossimoCodice)++;
+    leggiTitolo(nuovo->titolo);
+
+    /* Lettura dell'anno con controllo: l'anno non può essere negativo. */
+    leggiIntero("\nAnno di pubblicazione:  ", &nuovo->annoPubb);
+    while (nuovo->annoPubb < 0)
+    {
+        leggiIntero("\nERRORE! L'anno non puo' essere negativo. Reinserire:  ", &nuovo->annoPubb);
+    }
+    nuovo->succ = NULL;
+
+    if (start == NULL)
+    {
+        /* Primo caso: la lista è vuota, quindi il nuovo libro è la testa. */
+        start = nuovo;
+    }
+    else
+    {
+        /* Secondo caso: si arriva all'ultimo nodo e si collega il nuovo libro. */
+        RecLibro *corrente = start;
+        while (corrente->succ != NULL)
+            corrente = corrente->succ;
+        corrente->succ = nuovo;
+    }
+
+    /* Aggiorna il numero totale dei libri presenti. */
+    (*numeroLibri)++;
+}
+
+/*
+ * StampaLibro
+ * Visualizza i dati di un solo libro ricevuto come parametro.
+ */
+void StampaLibro(const RecLibro *libro)
+{
+    printf("\nNumero identificativo: %d", libro->codiceID);
+    printf("\nTitolo:  %s", libro->titolo);
+    printf("\nAnno di pubblicazione:  %d", libro->annoPubb);
+}
+
+/*
+ * StampaTutti
+ * Scorre tutti i nodi della lista e stampa le informazioni di ogni libro.
+ */
+void StampaTutti(int numeroLibri)
+{
+    if (numeroLibri == 0)
+    {
+        printf("\nNessun libro inserito.\n\n");
+        return;
+    }
+
+    RecLibro *corrente = start;
+    while (corrente != NULL)
+    {
+        StampaLibro(corrente);
+        printf("\n\n");
+        corrente = corrente->succ;
+    }
+}
+
+/*
+ * StampaDaAnno
+ * Chiede un anno e stampa tutti i libri pubblicati in quell'anno.
+ */
+void StampaDaAnno(void)
+{
+    int anno;
+    leggiIntero("\nInserire l'anno di pubblicazione dei libri da cercare:  ", &anno);
+
+    /* Controlla che l'anno inserito sia non negativo. */
+    while (anno < 0)
+    {
+        leggiIntero("\nERRORE! L'anno non puo' essere negativo. Reinserire:  ", &anno);
+    }
+
+    int trovati = 0;
+    RecLibro *corrente = start;
+    while (corrente != NULL)
+    {
+        if (corrente->annoPubb == anno)
+        {
+            StampaLibro(corrente);
+            printf("\n\n");
+            trovati++;
+        }
+        corrente = corrente->succ;
+    }
+
+    /* Mostra un messaggio solo quando nessun libro corrisponde all'anno. */
+    if (trovati == 0)
+        printf("\nNessun libro trovato.\n");
+}
+
+/*
+ * Ricerca
+ * Cerca un libro confrontando il codice inserito con i codici della lista.
+ */
+void Ricerca(void)
+{
+    if (start == NULL)
+    {
+        printf("\nNessun libro inserito.\n\n");
+        return;
+    }
+
+    int cod;
+    leggiIntero("\nInserire il codice identificativo: ", &cod);
+
+    /* Scorrimento della lista fino alla fine o fino al codice trovato. */
+    RecLibro *corrente = start;
+    while (corrente != NULL && corrente->codiceID != cod)
+        corrente = corrente->succ;
+
+    if (corrente != NULL)
+        StampaLibro(corrente);
+    else
+        printf("\nNessun libro trovato con quel codice.\n");
+
+    printf("\n\n");
+}
+
+/*
+ * Eliminazione
+ * Cerca un libro tramite codice e lo elimina liberando la memoria del nodo.
+ */
+void Eliminazione(int *numeroLibri)
+{
+    if (start == NULL)
+    {
+        printf("\nNessun libro inserito.\n\n");
+        return;
+    }
+
+    int cod;
+    leggiIntero("\nInserire il codice identificativo da eliminare: ", &cod);
+
+    RecLibro *precedente = NULL;
+    RecLibro *corrente = start;
+
+    /* precedente punta al nodo precedente; serve per scollegare il nodo trovato. */
+    while (corrente != NULL && corrente->codiceID != cod)
+    {
+        precedente = corrente;
+        corrente = corrente->succ;
+    }
+
+    if (corrente == NULL)
+    {
+        printf("\nNessun libro trovato con quel codice.\n");
+        return;
+    }
+
+    if (precedente == NULL)
+    {
+        /* Il libro da eliminare è il primo della lista. */
+        start = corrente->succ;
+    }
+    else
+    {
+        /* Si collega il nodo precedente direttamente al nodo successivo. */
+        precedente->succ = corrente->succ;
+    }
+
+    /* La memoria del nodo eliminato viene restituita al sistema. */
+    free(corrente);
+    (*numeroLibri)--;
+    printf("\nLibro eliminato.\n");
+}
+
+/*
+ * LiberaLista
+ * Scorre tutta la lista e libera la memoria di ogni singolo nodo.
+ * Alla fine assegna NULL alla testa, così la lista risulta vuota.
+ */
+void LiberaLista(void)
+{
+    RecLibro *corrente = start;
+    while (corrente != NULL)
+    {
+        RecLibro *daLiberare = corrente;
+        corrente = corrente->succ;
+        free(daLiberare);
+    }
+    start = NULL;
+}
+
+/*
+ * main
+ * Contiene il menu principale e richiama le funzioni in base alla scelta.
+ */
+int main(void)
+{
+    int numeroLibri = 0;
+    int prossimoCodice = 1;
+
+    /* Il ciclo ripresenta il menu fino alla scelta dell'uscita. */
+    while (1)
     {
         system("cls");
         printf("---MENU DI SCELTA---\n");
@@ -52,207 +295,46 @@ void main()
         printf("\n4. Ricerca di un libro");
         printf("\n5. Cancellazione di un libro");
         printf("\n6. USCITA DAL PROGRAMMA");
-        printf("\nDigitare il numero corrispondente alla scelta:  ");
+
         int scelta;
-        scanf("%d",&scelta);
-        while(scelta<1||scelta>6)
+        leggiIntero("\nDigitare il numero corrispondente alla scelta:  ", &scelta);
+
+        /* Il controllo impedisce di inserire scelte fuori dal menu. */
+        while (scelta < 1 || scelta > 6)
         {
-            printf("\nERRORE! Scelta inesistente nel menu.\nReinserire:  ");
-            scanf("%d",&scelta);
+            leggiIntero("\nERRORE! Scelta inesistente nel menu. Reinserire:  ", &scelta);
         }
-        switch(scelta)
+
+        /* Richiamo della funzione corrispondente alla scelta digitata. */
+        switch (scelta)
         {
             case 1:
-                nuovo=(RecLibro *)malloc(sizeof(RecLibro));
-                InputLibro(&contID);
-                contID++;
-                cont++;
+                AggiungiLibro(&numeroLibri, &prossimoCodice);
                 break;
             case 2:
-                if (cont!=0)
-                {
-                    indice=start;
-                    for(int i=0;i<cont;i++)
-                    {
-                        Stampa();
-                        if (indice->succ!=NULL)
-                        indice=indice->succ;
-                        printf("\n\n\n");
-                    }
-                }
-                else
-                    printf("\nNessun libro inserito.\n\n");
+                StampaTutti(numeroLibri);
                 system("pause");
                 break;
             case 3:
-                if (cont!=0)
-                {
-                    indice=start;
-                    StampaDaAnno(cont);
-                }
+                if (numeroLibri != 0)
+                    StampaDaAnno();
                 else
                     printf("\nNessun libro inserito.\n\n");
                 system("pause");
                 break;
             case 4:
-                indice=start;
-                Ricerca(cont);
+                Ricerca();
+                system("pause");
                 break;
             case 5:
-                if (cont!=0)
-                {
-                    indice=start;
-                    el=start->succ;
-                    Eliminazione(&cont);
-                    cont--;
-                }
-                else
-                {
-                    printf("\nNessun libro inserito.\n\n");
-                    printf("\n\n");
-                }
+                Eliminazione(&numeroLibri);
                 system("pause");
                 break;
             default:
-                free(start);
-                free(indice);
-                free(el);
-                free(nuovo);
-                exit(1);
+                /* Prima dell'uscita libera tutta la memoria occupata dalla lista. */
+                LiberaLista();
+                return 0;
         }
     }
-}
-
-void InputLibro(int *cont)
-{
-    nuovo->codiceID=*cont+1;
-    printf("\nTitolo:  ");
-    fflush(stdin);
-    gets(nuovo->titolo);
-    printf("\nAnno di pubblicazione:  ");
-    scanf("%d",&nuovo->annoPubb);
-    while(nuovo->annoPubb<0)
-    {
-        printf("\nERRORE! L'anno di pubblicazione non pu� essere negativo.\nReinserire:  ");
-        scanf("%d",&nuovo->annoPubb);
-    }
-    if (*cont==0)
-    {
-        start=nuovo;
-        el=nuovo;
-        start->succ=NULL;
-    }
-    else
-    {
-        el->succ=nuovo;
-        el=nuovo;
-        el->succ=NULL;
-    }
-}
-
-void Stampa()
-{
-    printf("\nNumero identificativo: %d",indice->codiceID );
-    printf("\nTitolo:  %s",indice->titolo);
-    printf("\nAnno di pubblicazione:  %d",indice->annoPubb);
-}
-
-void StampaDaAnno(int cont)
-{
-    printf("\nInserire l'anno di pubblicazione dei libri da cercare:  ");
-    int anno;
-    scanf("%d",&anno);
-    while(anno<0)
-    {
-        printf("\nERRORE! L'anno di pubblicazione non puo' essere negativo.\nReinserire:  ");
-        scanf("%d",&anno);
-    }
-    int risult=0;
-    for(int i=0;i<cont;i++)
-    {
-        if (indice->annoPubb==anno)
-        {
-            Stampa();
-            printf("\n\n");
-            risult++;
-        }
-        indice=indice->succ;
-    }
-    if(risult==0)
-        printf("\nNessun libro trovato.\n");
-}
-
-void Ricerca(int cont)
-{
-    if (cont != 0)
-    {
-        printf("\nCodici identificativi disponibili: ");
-        for(int i=0;i<cont;i++)
-        {
-            printf("%d ",i+1);
-        }
-        printf("\nInserire il codice identificativo: ");
-        int cod;
-        scanf("%d",&cod);
-        while(cod<1||cod>cont)
-        {
-            printf("\nERRORE! Nessun libro presente con il codice inserito.\nReinserire:  ");
-            scanf("%d",&cod);
-        }
-        for (int i=0;i<cont;i++)
-        {
-            if(indice->codiceID==cod)
-                Stampa();
-            indice=indice->succ;
-        }
-    }
-    else
-        printf("\nNessun libro inserito.\n\n");
-    printf("\n\n");
-    system("pause");
-
-}
-
-void Eliminazione(int cont)
-{
-    printf("\nCodici identificativi disponibili: ");
-    for(int i=0;i<cont;i++)
-    {
-        printf("%d ",i+1);
-    }
-    printf("\nInserire il codice identificativo: ");
-    int cod;
-    scanf("%d",&cod);
-    while(cod<1||cod>cont)
-    {
-        printf("\nERRORE! Nessun libro presente con il codice inserito.\nReinserire:  ");
-        scanf("%d",&cod);
-    }
-    if (cod==1)
-    {
-        start=start->succ;
-        free(indice);
-        indice=start;
-    }
-    else
-    {
-        el=start;
-        indice=start->succ;
-        for (int i=0;i<cont;i++)
-        {
-            if(cod==indice->codiceID)
-            {
-                el->succ=indice->succ;
-                free(el);
-                break;
-            }
-            else
-            {
-                el=indice;
-                indice=indice->succ;
-            }
-        }
-    }
-    cont--;
 }
 
