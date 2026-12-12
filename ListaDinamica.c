@@ -144,5 +144,8 @@ int main()
         free(el);
     }
 
+    printf("\nPremere Invio per uscire...");
+    while (getchar() != '\n');
+
     return 0;
 }
